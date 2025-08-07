@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0, minimal-ui">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>Chef Space Jump - ИTLE</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            position: fixed;
+            background: #000;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+        }
+        
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+            image-rendering: optimizeSpeed;
+            image-rendering: -moz-crisp-edges;
+            image-rendering: -webkit-optimize-contrast;
+            image-rendering: pixelated;
+        }
+        
+        #ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+        
+        #topUI {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 15px;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.7), transparent);
+        }
+        
+        #score {
+            color: #fff;
+            font-size: 24px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+        }
+        
+        #highScore {
+            color: #ffd700;
+            font-size: 18px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+        }
+        
+        #coinCount {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            color: #FFD700;
+            font-size: 24px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+        }
+        
+        #controls {
+            position: absolute;
+            bottom: 20px;
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 20px;
+            pointer-events: all;
+        }
+        
+        .control-btn {
+            width: 80px;
+            height: 80px;
+            background: rgba(255,255,255,0.1);
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 30px;
+            color: white;
+            cursor: pointer;
+            user-select: none;
+            transition: transform 0.1s;
+            will-change: transform;
+        }
+        
+        .control-btn:active {
+            transform: scale(0.9);
+            background: rgba(255,255,255,0.2);
+        }
+        
+        #gameOver {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            display: none;
+            background: rgba(20,20,40,0.95);
+            padding: 30px;
+            border-radius: 20px;
+            border: 2px solid #FFD700;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+            pointer-events: all;
+            width: 90%;
+            max-width: 400px;
+        }
+        
+        #gameOver h2 {
+            color: #FFD700;
+            margin-bottom: 20px;
+            font-size: 32px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+        }
+        
+        #finalScore {
+            color: #fff;
+            margin-bottom: 20px;
+            font-size: 24px;
+        }
+        
+        .button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 20px;
+            border-radius: 30px;
+            font-weight: bold;
+            margin: 5px;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+            cursor: pointer;
+        }
+        
+        .button:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+    <div id="ui">
+        <div id="topUI">
+            <div id="score">Счёт: 0</div>
+            <div id="highScore">Рекорд: 0</div>
+        </div>
+        <div id="coinCount">💰 0</div>
+        <div id="controls">
+            <div class="control-btn" id="leftBtn">◀</div>
+            <div class="control-btn" id="rightBtn">▶</div>
+        </div>
+        <div id="gameOver">
+            <h2>Игра окончена!</h2>
+            <div id="finalScore">Счёт: 0</div>
+            <button class="button" onclick="restartGame()">Играть снова</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d', { 
+            alpha: false,
+            desynchronized: true
+        });
+        
+        // Размеры с оптимизацией для мобильных
+        let devicePixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+        
+        function resizeCanvas() {
+            canvas.width = window.innerWidth * devicePixelRatio;
+            canvas.height = window.innerHeight * devicePixelRatio;
+            canvas.style.width = window.innerWidth + 'px';
+            canvas.style.height = window.innerHeight + 'px';
+            ctx.scale(devicePixelRatio, devicePixelRatio);
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+        
+        // Игровые переменные
+        let score = 0;
+        let highScore = parseInt(localStorage.getItem('chefSpaceHighScore')) || 0;
+        let coins = 0;
+        let gameRunning = false;
+        let camera = { y: 0 };
+        let difficulty = 1;
+        let frameCount = 0;
+        
+        // Упрощенные звезды (меньше для производительности)
+        let stars = [];
+        for (let i = 0; i < 30; i++) {
+            stars.push({
+                x: Math.random() * window.innerWidth,
+                y: Math.random() * window.innerHeight,
+                size: Math.random() * 2 + 0.5
+            });
+        }
+        
+        // Позиции ИTLE (только 3 для производительности)
+        let itlePositions = [
+            { x: window.innerWidth * 0.2, y: 100, rotation: 0 },
+            { x: window.innerWidth * 0.7, y: 300, rotation: Math.PI/4 },
+            { x: window.innerWidth * 0.5, y: 500, rotation: -Math.PI/6 }
+        ];
+        
+        // Класс игрока (Повар) - ОПТИМИЗИРОВАННЫЙ
+        class Chef {
+            constructor() {
+                this.width = 40;
+                this.height = 45;
+                this.x = window.innerWidth / 2 - this.width / 2;
+                this.y = 100;
+                this.velocityY = 0;
+                this.velocityX = 0;
+                this.jumpPower = -18; // Увеличена сила прыжка
+                this.gravity = 0.7; // Увеличена гравитация для быстроты
+                this.maxY = window.innerHeight;
+                this.hasLanded = false;
+                this.moveSpeed = 9; // Увеличена скорость движения
+            }
+            
+            update() {
+                // Быстрая физика
+                this.velocityY += this.gravity;
+                this.y += this.velocityY;
+                this.x += this.velocityX;
+                
+                // Быстрое затухание
+                this.velocityX *= 0.82;
+                
+                // Телепортация по краям
+                if (this.x < -this.width) {
+                    this.x = window.innerWidth;
+                } else if (this.x > window.innerWidth) {
+                    this.x = -this.width;
+                }
+                
+                // Обновление счета
+                if (this.hasLanded && this.y < this.maxY) {
+                    this.maxY = this.y;
+                    score = Math.max(score, Math.floor((window.innerHeight - 300 - this.maxY) / 10));
+                    difficulty = Math.floor(score / 500) + 1;
+                }
+                
+                // Движение камеры
+                if (this.y < window.innerHeight / 2) {
+                    const diff = window.innerHeight / 2 - this.y;
+                    this.y = window.innerHeight / 2;
+                    camera.y += diff;
+                    
+                    // Быстрое обновление объектов
+                    for (let p of platforms) p.y += diff;
+                    for (let h of blackHoles) h.y += diff;
+                    for (let s of spikes) s.y += diff;
+                    for (let c of collectibles) c.y += diff;
+                    for (let b of bonuses) b.y += diff;
+                    
+                    // Обновление звезд (реже)
+                    if (frameCount % 2 === 0) {
+                        stars.forEach(star => {
+                            star.y += diff * 0.3;
+                            if (star.y > window.innerHeight) {
+                                star.y = -10;
+                                star.x = Math.random() * window.innerWidth;
+                            }
+                        });
+                    }
+                }
+                
+                // Проверка проигрыша
+                if (this.y > window.innerHeight + 100) {
+                    gameOver();
+                }
+            }
+            
+            draw() {
+                // Упрощенная отрисовка повара
+                // Тело
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(this.x + 8, this.y + 18, 24, 22);
+                
+                // Нашивка ИTLE
+                ctx.fillStyle = '#FF0000';
+                ctx.fillRect(this.x + 10, this.y + 25, 20, 5);
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = 'bold 4px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('ИTLE', this.x + 20, this.y + 28);
+                
+                // Штаны
+                ctx.fillStyle = '#4169E1';
+                ctx.fillRect(this.x + 10, this.y + 36, 8, 9);
+                ctx.fillRect(this.x + 22, this.y + 36, 8, 9);
+                
+                // Голова
+                ctx.fillStyle = '#FDBCB4';
+                ctx.beginPath();
+                ctx.arc(this.x + 20, this.y + 11, 10, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Колпак
+                ctx.fillStyle = '#FFFFFF';
+                ctx.beginPath();
+                ctx.arc(this.x + 20, this.y + 5, 12, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Глаза (простые точки)
+                ctx.fillStyle = '#000';
+                ctx.fillRect(this.x + 16, this.y + 10, 3, 3);
+                ctx.fillRect(this.x + 21, this.y + 10, 3, 3);
+            }
+            
+            moveLeft() {
+                this.velocityX = -this.moveSpeed;
+            }
+            
+            moveRight() {
+                this.velocityX = this.moveSpeed;
+            }
+            
+            jump() {
+                this.velocityY = this.jumpPower;
+                this.hasLanded = true;
+            }
+        }
+        
+        // Класс платформы - УПРОЩЕННЫЙ
+        class Platform {
+            constructor(x, y, type) {
+                this.width = 70;
+                this.height = 15;
+                this.x = x;
+                this.y = y;
+                this.type = type;
+                this.broken = false;
+                this.velocityX = type === 'moving' ? (2.5 + difficulty * 0.3) : 0;
+                this.breakTimer = 0;
+            }
+            
+            update() {
+                if (this.type === 'moving') {
+                    this.x += this.velocityX;
+                    if (this.x <= 0 || this.x + this.width >= window.innerWidth) {
+                        this.velocityX *= -1;
+                    }
+                }
+                
+                if (this.type === 'breaking' && this.broken) {
+                    this.breakTimer++;
+                    this.y += 8;
+                }
+            }
+            
+            draw() {
+                if (this.type === 'breaking' && this.breakTimer > 20) return;
+                
+                // Простая отрисовка без градиентов
+                if (this.type === 'normal') {
+                    ctx.fillStyle = '#4CAF50';
+                } else if (this.type === 'breaking') {
+                    ctx.fillStyle = this.broken ? '#666' : '#9E9E9E';
+                } else if (this.type === 'moving') {
+                    ctx.fillStyle = '#2196F3';
+                }
+                
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+                
+                // Простой блик
+                ctx.fillStyle = 'rgba(255,255,255,0.3)';
+                ctx.fillRect(this.x, this.y, this.width, 3);
+            }
+            
+            checkCollision(player) {
+                if (player.velocityY > 0 &&
+                    player.x < this.x + this.width &&
+                    player.x + player.width > this.x &&
+                    player.y + player.height > this.y &&
+                    player.y + player.height < this.y + this.height + 10) {
+                    
+                    if (this.type === 'breaking') {
+                        if (!this.broken) {
+                            this.broken = true;
+                            return true;
+                        }
+                        return false;
+                    }
+                    return true;
+                }
+                return false;
+            }
+        }
+        
+        // Класс черной дыры - УПРОЩЕННЫЙ
+        class BlackHole {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.radius = 25 + difficulty * 2;
+                this.pullRadius = 80 + difficulty * 5;
+                this.rotation = 0;
+                this.pullForce = 0.35 + difficulty * 0.05;
+            }
+            
+            update() {
+                this.rotation += 0.05;
+            }
+            
+            draw() {
+                // Упрощенная отрисовка
+                ctx.fillStyle = 'rgba(75,0,130,0.3)';
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.pullRadius, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = '#000';
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Простые круги вместо сложной анимации
+                ctx.strokeStyle = '#8A2BE2';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius + 10, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+            
+            pullPlayer(player) {
+                const dx = this.x - (player.x + player.width / 2);
+                const dy = this.y - (player.y + player.height / 2);
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance < this.pullRadius) {
+                    const force = (1 - distance / this.pullRadius) * this.pullForce;
+                    player.velocityX += (dx / distance) * force;
+                    player.velocityY += (dy / distance) * force;
+                    
+                    if (distance < this.radius) {
+                        gameOver();
+                    }
+                }
+            }
+        }
+        
+        // Класс шипов - УПРОЩЕННЫЙ
+        class Spike {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.width = 50;
+                this.height = 20;
+            }
+            
+            draw() {
+                // Простые треугольники
+                ctx.fillStyle = '#FF0000';
+                for (let i = 0; i < 5; i++) {
+                    ctx.beginPath();
+                    ctx.moveTo(this.x + i * 10, this.y + this.height);
+                    ctx.lineTo(this.x + i * 10 + 5, this.y);
+                    ctx.lineTo(this.x + (i + 1) * 10, this.y + this.height);
+                    ctx.fill();
+                }
+            }
+            
+            checkCollision(player) {
+                if (player.x < this.x + this.width &&
+                    player.x + player.width > this.x &&
+                    player.y < this.y + this.height &&
+                    player.y + player.height > this.y) {
+                    gameOver();
+                }
+            }
+        }
+        
+        // Класс монетки - УПРОЩЕННЫЙ
+        class Coin {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.radius = 12;
+                this.collected = false;
+            }
+            
+            draw() {
+                if (this.collected) return;
+                
+                // Простая монетка
+                ctx.fillStyle = '#FFD700';
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = '#FFF';
+                ctx.font = 'bold 12px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('$', this.x, this.y);
+            }
+            
+            checkCollision(player) {
+                if (this.collected) return false;
+                
+                const dx = this.x - (player.x + player.width / 2);
+                const dy = this.y - (player.y + player.height / 2);
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance < this.radius + player.width / 2) {
+                    this.collected = true;
+                    coins++;
+                    updateUI();
+                    return true;
+                }
+                return false;
+            }
+        }
+        
+        // Класс бургера - УПРОЩЕННЫЙ
+        class Burger {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.width = 30;
+                this.height = 30;
+                this.collected = false;
+            }
+            
+            draw() {
+                if (this.collected) return;
+                
+                // Простой бургер
+                ctx.fillStyle = '#D2691E';
+                ctx.fillRect(this.x, this.y + 20, this.width, 8);
+                ctx.fillStyle = '#654321';
+                ctx.fillRect(this.x + 2, this.y + 15, this.width - 4, 5);
+                ctx.fillStyle = '#FFD700';
+                ctx.fillRect(this.x + 1, this.y + 12, this.width - 2, 3);
+                ctx.fillStyle = '#90EE90';
+                ctx.fillRect(this.x + 2, this.y + 9, this.width - 4, 3);
+                ctx.fillStyle = '#D2691E';
+                ctx.beginPath();
+                ctx.arc(this.x + this.width/2, this.y + 5, this.width/2, Math.PI, Math.PI * 2);
+                ctx.fill();
+            }
+            
+            checkCollision(player) {
+                if (this.collected) return false;
+                
+                if (player.x < this.x + this.width &&
+                    player.x + player.width > this.x &&
+                    player.y < this.y + this.height &&
+                    player.y + player.height > this.y) {
+                    this.collected = true;
+                    player.jumpPower = -25; // Супер прыжок
+                    player.velocityY = player.jumpPower;
+                    
+                    setTimeout(() => {
+                        player.jumpPower = -18;
+                    }, 5000);
+                    return true;
+                }
+                return false;
+            }
+        }
+        
+        // Игровые объекты
+        const player = new Chef();
+        let platforms = [];
+        let blackHoles = [];
+        let spikes = [];
+        let collectibles = [];
+        let bonuses = [];
+        
+        // Генерация платформ
+        function generateInitialPlatforms() {
+            platforms = [];
+            
+            platforms.push(new Platform(
+                window.innerWidth / 2 - 35,
+                window.innerHeight - 300,
+                'normal'
+            ));
+            
+            for (let i = 1; i < 8; i++) {
+                const type = i < 3 ? 'normal' :
+                            Math.random() < 0.7 ? 'normal' : 
+                            Math.random() < 0.5 ? 'breaking' : 'moving';
+                platforms.push(new Platform(
+                    Math.random() * (window.innerWidth - 70),
+                    window.innerHeight - 300 - i * 80,
+                    type
+                ));
+            }
+        }
+        
+        // Генерация объектов
+        function generateObjects() {
+            const lastPlatform = platforms[platforms.length - 1];
+            if (lastPlatform && lastPlatform.y > -100) {
+                const normalChance = Math.max(0.3, 0.7 - difficulty * 0.05);
+                const type = Math.random() < normalChance ? 'normal' : 
+                            Math.random() < 0.5 ? 'breaking' : 'moving';
+                
+                platforms.push(new Platform(
+                    Math.random() * (window.innerWidth - 70),
+                    lastPlatform.y - (60 + Math.random() * 40 - difficulty * 2),
+                    type
+                ));
+            }
+            
+            // Удаление старых объектов
+            platforms = platforms.filter(p => p.y < window.innerHeight + 100);
+            
+            // Генерация с оптимизацией
+            if (frameCount % 30 === 0) {
+                const blackHoleChance = 0.003 + difficulty * 0.001;
+                if (Math.random() < blackHoleChance && blackHoles.length < (1 + difficulty)) {
+                    blackHoles.push(new BlackHole(
+                        Math.random() * window.innerWidth,
+                        -50
+                    ));
+                }
+                
+                const spikeChance = difficulty > 2 ? 0.01 + difficulty * 0.002 : 0.005;
+                if (Math.random() < spikeChance && spikes.length < (2 + difficulty)) {
+                    spikes.push(new Spike(
+                        Math.random() * (window.innerWidth - 50),
+                        -50
+                    ));
+                }
+            }
+            
+            blackHoles = blackHoles.filter(h => h.y < window.innerHeight + 100);
+            spikes = spikes.filter(s => s.y < window.innerHeight + 100);
+            
+            if (Math.random() < 0.008 && collectibles.length < 2) {
+                collectibles.push(new Coin(
+                    Math.random() * window.innerWidth,
+                    -50
+                ));
+            }
+            collectibles = collectibles.filter(c => c.y < window.innerHeight + 100 && !c.collected);
+            
+            if (Math.random() < 0.002 && bonuses.length < 1) {
+                bonuses.push(new Burger(
+                    Math.random() * (window.innerWidth - 30),
+                    -50
+                ));
+            }
+            bonuses = bonuses.filter(b => b.y < window.innerHeight + 100 && !b.collected);
+        }
+        
+        // Управление
+        let isLeftPressed = false;
+        let isRightPressed = false;
+        
+        // Touch события
+        document.getElementById('leftBtn').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            isLeftPressed = true;
+        }, { passive: false });
+        
+        document.getElementById('leftBtn').addEventListener('touchend', (e) => {
+            e.preventDefault();
+            isLeftPressed = false;
+        }, { passive: false });
+        
+        document.getElementById('rightBtn').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            isRightPressed = true;
+        }, { passive: false });
+        
+        document.getElementById('rightBtn').addEventListener('touchend', (e) => {
+            e.preventDefault();
+            isRightPressed = false;
+        }, { passive: false });
+        
+        // Mouse события
+        document.getElementById('leftBtn').addEventListener('mousedown', () => isLeftPressed = true);
+        document.getElementById('leftBtn').addEventListener('mouseup', () => isLeftPressed = false);
+        document.getElementById('rightBtn').addEventListener('mousedown', () => isRightPressed = true);
+        document.getElementById('rightBtn').addEventListener('mouseup', () => isRightPressed = false);
+        
+        // Клавиатура
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft') isLeftPressed = true;
+            if (e.key === 'ArrowRight') isRightPressed = true;
+        });
+        
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft') isLeftPressed = false;
+            if (e.key === 'ArrowRight') isRightPressed = false;
+        });
+        
+        // UI
+        function updateUI() {
+            document.getElementById('score').textContent = `Счёт: ${score}`;
+            document.getElementById('highScore').textContent = `Рекорд: ${highScore}`;
+            document.getElementById('coinCount').textContent = `💰 ${coins}`;
+        }
+        
+        // Конец игры
+        function gameOver() {
+            if (!gameRunning) return;
+            gameRunning = false;
+            
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('chefSpaceHighScore', highScore);
+            }
+            
+            document.getElementById('finalScore').textContent = `Счёт: ${score}`;
+            document.getElementById('gameOver').style.display = 'block';
+            updateUI();
+        }
+        
+        // Перезапуск
+        function restartGame() {
+            gameRunning = true;
+            score = 0;
+            camera.y = 0;
+            difficulty = 1;
+            
+            player.x = window.innerWidth / 2 - player.width / 2;
+            player.y = 100;
+            player.velocityY = 0;
+            player.velocityX = 0;
+            player.maxY = window.innerHeight;
+            player.jumpPower = -18;
+            player.hasLanded = false;
+            
+            generateInitialPlatforms();
+            blackHoles = [];
+            spikes = [];
+            collectibles = [];
+            bonuses = [];
+            
+            document.getElementById('gameOver').style.display = 'none';
+            updateUI();
+        }
+        
+        // Быстрая отрисовка фона
+        function drawBackground() {
+            // Черный фон
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+            
+            // Звезды (отрисовка каждый 2й кадр)
+            if (frameCount % 2 === 0) {
+                ctx.fillStyle = '#FFF';
+                stars.forEach(star => {
+                    ctx.fillRect(star.x, star.y, star.size, star.size);
+                });
+            }
+            
+            // ИTLE (отрисовка каждый 3й кадр)
+            if (frameCount % 3 === 0) {
+                ctx.save();
+                ctx.globalAlpha = 0.1;
+                
+                itlePositions.forEach((pos, i) => {
+                    ctx.fillStyle = i % 2 === 0 ? '#FF0000' : '#FFFFFF';
+                    ctx.font = 'bold 45px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.save();
+                    ctx.translate(pos.x, pos.y);
+                    ctx.rotate(pos.rotation);
+                    ctx.fillText('ИTLE', 0, 0);
+                    ctx.restore();
+                });
+                
+                ctx.restore();
+            }
+        }
+        
+        // Оптимизированный игровой цикл
+        let lastTime = 0;
+        function gameLoop(currentTime) {
+            // Ограничение FPS до 60
+            if (currentTime - lastTime < 16.67) {
+                requestAnimationFrame(gameLoop);
+                return;
+            }
+            lastTime = currentTime;
+            
+            frameCount++;
+            
+            // Рисуем фон
+            drawBackground();
+            
+            if (gameRunning) {
+                // Управление
+                if (isLeftPressed) player.moveLeft();
+                if (isRightPressed) player.moveRight();
+                
+                generateObjects();
+                
+                // Быстрая проверка коллизий
+                for (let platform of platforms) {
+                    platform.update();
+                    platform.draw();
+                    if (platform.checkCollision(player)) {
+                        player.jump();
+                    }
+                }
+                
+                // Отрисовка опасностей
+                blackHoles.forEach(hole => {
+                    hole.update();
+                    hole.draw();
+                    hole.pullPlayer(player);
+                });
+                
+                spikes.forEach(spike => {
+                    spike.draw();
+                    spike.checkCollision(player);
+                });
+                
+                // Отрисовка бонусов
+                collectibles.forEach(coin => {
+                    coin.draw();
+                    coin.checkCollision(player);
+                });
+                
+                bonuses.forEach(burger => {
+                    burger.draw();
+                    burger.checkCollision(player);
+                });
+                
+                // Игрок
+                player.update();
+                player.draw();
+                
+                // UI обновляем реже
+                if (frameCount % 5 === 0) {
+                    updateUI();
+                }
+            }
+            
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // Запуск игры
+        generateInitialPlatforms();
+        updateUI();
+        gameRunning = true;
+        requestAnimationFrame(gameLoop);
+    </script>
+</body>
+</html>
